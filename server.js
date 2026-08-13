@@ -119,14 +119,35 @@ app.get("/api/admin/results",async(req,res)=>{
   }catch(e){console.error(e);res.status(500).json({error:"Erro interno."});}
 });
 
-app.post("/api/admin/reset-pending",async(req,res)=>{
-  if(!adminOk(req)) return res.status(403).json({error:"Acesso negado."});
-  // Não é usado automaticamente; permite liberar uma unidade caso a pessoa tenha
-  // entrado e abandonado a tela antes de votar. Informe a unidade.
-  const unit=String(req.body.unit??"").padStart(2,"0");
-  if(!candidates.some(c=>c.unit===unit)) return res.status(400).json({error:"Unidade inválida."});
-  await pool.query("UPDATE electors SET voted=FALSE WHERE unit=$1",[unit]);
-  res.json({ok:true});
+app.post("/api/admin/reset-all", async (req, res) => {
+  if (!adminOk(req)) {
+    return res.status(403).json({ error: "Acesso negado." });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Apaga todos os votos realizados no teste
+    await client.query("DELETE FROM votes");
+
+    // Libera novamente todos os eleitores
+    await client.query("UPDATE electors SET voted=FALSE");
+
+    // Invalida os tokens anônimos utilizados no teste
+    await client.query("DELETE FROM anonymous_tokens");
+
+    await client.query("COMMIT");
+
+    res.json({ ok: true, message: "Votação zerada com sucesso." });
+  } catch (e) {
+    await client.query("ROLLBACK");
+    console.error(e);
+    res.status(500).json({ error: "Não foi possível zerar a votação." });
+  } finally {
+    client.release();
+  }
 });
 
 const port=process.env.PORT||3000;
