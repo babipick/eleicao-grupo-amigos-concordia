@@ -10,6 +10,10 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process
 app.use(express.json());
 app.use(express.static("public"));
 
+app.get("/", (req, res) => {
+  res.sendFile("index.html", { root: "public" });
+});
+
 const candidates = JSON.parse(fs.readFileSync("./candidates.json","utf8"));
 const candidateMap = new Map(candidates.map((c,i)=>[i,c]));
 const norm = s => String(s??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
